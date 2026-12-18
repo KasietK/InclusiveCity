@@ -1,0 +1,24 @@
+@inherits PageBase
+@{
+    var rv = D.Reviews.Where(r => r.PlaceId == P.Id && r.Approved).ToList();
+    var avg = rv.Count == 0 ? "–" : rv.Average(r => r.Stars).ToString("0.0", CultureInfo.InvariantCulture);
+}
+<h3>@P.Name</h3>
+<div class="mu">@T(P.Category) · @T("addr"): @P.Address</div>
+<div>@T("rate"): <b>@avg</b></div>
+@if (P.FeaturesVerified)
+{
+    <div class="bar"><i style="width:@P.Index%"></i></div>
+    <div>@T("idx"): <b>@P.Index%</b></div>
+    <ul class="ft">
+        @for (var i = 0; i < Cfg.Feat.Length; i++)
+        {
+            <li class="@(P.F[i] ? "y" : "n")">@(P.F[i] ? "✓" : "✕") @T(Cfg.Feat[i])</li>
+        }
+    </ul>
+}
+else
+{
+    <p class="mu">@T("notVerified")</p>
+}
+@code { [Parameter, EditorRequired] public Place P { get; set; } = default!; }

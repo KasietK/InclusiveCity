@@ -1,0 +1,17 @@
+@page "/"
+@inherits PageBase
+<section class="hero">
+    <span class="hero-location"><span aria-hidden="true">⌖</span> @T("cityName")</span>
+    <h1>@T("h1")</h1>
+    <p>@T("sub")</p>
+    <NavLink class="btn" href="map">@T("find")</NavLink>
+</section>
+<div class="grid">
+    <div class="card stat"><b>@D.Places.Count</b>@T("stP")</div>
+    <div class="card stat"><b>@(D.Places.Any(place => place.FeaturesVerified) ? $"{D.AvgIndex}%" : "—")</b>@T("stA")</div>
+    <div class="card stat"><b>@D.Reports.Count</b>@T("stR")</div>
+</div>
+<h2>@T("pop")</h2>
+<div class="grid">
+    @foreach (var p in D.Places.OrderByDescending(x => x.Index).Take(3)) { <PlaceCard P="p" /> }
+</div>

@@ -1,0 +1,36 @@
+@page "/places/{Id:int}"
+@inherits PageBase
+@{ var p = D.Place(Id); }
+@if (p == null) { <p>@T("empty")</p> }
+else
+{
+    var fav = S.Fav.Contains(p.Id);
+    <div class="card">
+        <PlaceInfo P="p" />
+        <button class="btn g sm" @onclick="() => ToggleFav(p.Id)">@T(fav ? "unfav" : "fav")</button>
+    </div>
+    <h2>@T("reviews")</h2>
+    <div class="grid">
+        @{ var rv = D.Reviews.Where(r => r.PlaceId == p.Id && r.Approved).ToList(); }
+        @foreach (var r in rv) { <ReviewCard R="r" /> }
+        @if (rv.Count == 0) { <p class="mu">@T("nr")</p> }
+    </div>
+}
+@code {
+    [Parameter] public int Id { get; set; }
+    async Task ToggleFav(int id)
+    {
+        if (S.Me == null)
+        {
+            Nav.NavigateTo("auth");
+            return;
+        }
+
+        var saved = await D.ToggleFavoriteAsync(S.Me.Id, id);
+        if (saved && !S.Fav.Contains(id))
+            S.Fav.Add(id);
+        else if (!saved)
+            S.Fav.Remove(id);
+        S.Notify();
+    }
+}

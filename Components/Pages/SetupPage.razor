@@ -1,0 +1,80 @@
+@page "/setup"
+@inherits PageBase
+@inject IJSRuntime JS
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.JSInterop
+
+<div class="auth-shell">
+    <section class="auth-aside">
+        <div class="auth-mark" aria-hidden="true">♿</div>
+        <p class="auth-brand">InclusiveCity</p>
+        <h1>@T("setupTitle")</h1>
+        <p>@T("setupIntro")</p>
+    </section>
+
+    <section class="auth-panel card">
+        @if (D.HasAdministrator)
+        {
+            <p>@T("setupDone")</p>
+            <NavLink class="btn" href="auth">@T("login")</NavLink>
+        }
+        else
+        {
+            <label for="setup-name">@T("name")</label>
+            <input id="setup-name" @bind="name" autocomplete="name" maxlength="100" required />
+            <label for="setup-email">@T("email")</label>
+            <input id="setup-email" type="email" @bind="email" autocomplete="email" maxlength="254" required />
+            <label for="setup-password">@T("pass")</label>
+            <input id="setup-password" type="password" @bind="password" autocomplete="new-password" minlength="12" maxlength="128" required />
+            @if (message.Length > 0) { <p class="n" role="alert">@message</p> }
+            <button class="btn auth-submit" @onclick="CreateAdmin" disabled="@busy">@T("setupAdmin")</button>
+        }
+    </section>
+</div>
+
+@code {
+    string name = "", email = "", password = "", message = "";
+    bool busy;
+
+    async Task CreateAdmin()
+    {
+        message = "";
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            message = T("nameRequired");
+            return;
+        }
+        if (!new EmailAddressAttribute().IsValid(email.Trim()))
+        {
+            message = T("emailInvalid");
+            return;
+        }
+        if (password.Length is < 12 or > 128)
+        {
+            message = T("passwordMin");
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await JS.InvokeAsync<SetupResult>("inclusiveAuth.post", "/account/setup-admin", new { Name = name, Email = email.Trim(), Password = password });
+            if (result.Ok)
+            {
+                Nav.NavigateTo("admin", forceLoad: true);
+                return;
+            }
+            message = T(string.IsNullOrWhiteSpace(result.Code) ? "networkError" : result.Code);
+        }
+        catch (JSException)
+        {
+            message = T("networkError");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    sealed record SetupResult(bool Ok, string? Code);
+}

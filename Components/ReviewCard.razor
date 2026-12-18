@@ -1,0 +1,8 @@
+@inherits PageBase
+<div class="card">
+    <b>@D.Place(R.PlaceId)?.Name</b> <span class="mu">@R.User</span>
+    <div class="st">@(new string('★', R.Stars))@(new string('☆', 5 - R.Stars))</div>
+    <p>@R.Text</p>
+    @if (!R.Approved) { <span class="mu">@T("pending")</span> }
+</div>
+@code { [Parameter, EditorRequired] public Review R { get; set; } = default!; }

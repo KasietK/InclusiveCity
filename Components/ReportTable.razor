@@ -1,0 +1,19 @@
+@inherits PageBase
+@if (Items.Count == 0) { <p class="mu">@T("noRep")</p> }
+else
+{
+    <div class="wrap"><table>
+        @foreach (var q in Items)
+        {
+            <tr>
+                <td>@q.Place</td>
+                <td>@q.Desc</td>
+                <td>
+                    @T("st_" + q.Status)
+                    @if (q.PhotoName.Length > 0) { <a href="@($"/reports/{q.Id}/photo")" target="_blank" rel="noopener noreferrer">@T("viewPhoto")</a> }
+                </td>
+            </tr>
+        }
+    </table></div>
+}
+@code { [Parameter] public List<Report> Items { get; set; } = new(); }

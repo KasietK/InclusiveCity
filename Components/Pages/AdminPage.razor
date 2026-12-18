@@ -1,0 +1,215 @@
+@page "/admin"
+@inherits PageBase
+
+@if (!S.IsAdmin)
+{
+    <div class="card">
+        <p>@T("needA")</p>
+        <NavLink class="btn" href="auth">@T("login")</NavLink>
+    </div>
+}
+else
+{
+    <h1>@T("admin")</h1>
+    <div class="grid">
+        <div class="card stat"><b>@D.Users.Count</b>@T("users")</div>
+        <div class="card stat"><b>@D.Places.Count</b>@T("stP")</div>
+        <div class="card stat"><b>@D.Reviews.Count</b>@T("reviews")</div>
+        <div class="card stat"><b>@D.Reports.Count</b>@T("stR")</div>
+    </div>
+
+    <h2>@T("places")</h2>
+    <div class="wrap card"><table>
+        <thead><tr><th>@T("place")</th><th>@T("addr")</th><th>@T("idx")</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var entry in D.Places)
+            {
+                var place = entry;
+                <tr>
+                    <td>@place.Name</td>
+                    <td>@place.Address</td>
+                    <td>@(place.FeaturesVerified ? $"{place.Index}%" : T("notVerified"))</td>
+                    <td>
+                        <button class="btn sm" @onclick="() => EditPlace(place)">@T("edit")</button>
+                        <button class="btn red sm" @onclick="() => DeletePlace(place.Id)">@T("del")</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table></div>
+
+    <div class="form card">
+        <h3>@T(editingId == null ? "add" : "edit")</h3>
+        <label>@T("name")</label><input @bind="name" maxlength="160" />
+        <label>@T("addr")</label><input @bind="address" maxlength="240" />
+        <p class="mu">@T("coordsHint")</p>
+        <div class="grid coord-fields">
+            <div><label>@T("latitude")</label><input type="number" step="any" @bind="latitude" /></div>
+            <div><label>@T("longitude")</label><input type="number" step="any" @bind="longitude" /></div>
+        </div>
+        <label>@T("places")</label>
+        <select @bind="category">@foreach (var item in Cfg.Cats) { <option value="@item">@T(item)</option> }</select>
+        <div class="f">
+            @foreach (var key in Cfg.Feat)
+            {
+                var feature = key;
+                <label><input type="checkbox" @bind="features[feature]" />@T(feature)</label>
+            }
+        </div>
+        <label class="f"><input type="checkbox" @bind="featuresVerified" />@T("verifyFeatures")</label>
+        @if (message.Length > 0) { <p class="@(error ? "n" : "mu")" role="@(error ? "alert" : "status")">@message</p> }
+        <button class="btn" @onclick="SavePlace" disabled="@busy">@T(editingId == null ? "add" : "save")</button>
+        @if (editingId != null) { <button class="btn g" @onclick="ResetPlaceForm">@T("cancel")</button> }
+    </div>
+
+    <h2>@T("reviews")</h2>
+    <div class="wrap card"><table>
+        <thead><tr><th>@T("place")</th><th>@T("user")</th><th>@T("rate")</th><th>@T("text")</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var entry in D.Reviews)
+            {
+                var review = entry;
+                <tr>
+                    <td>@D.Place(review.PlaceId)?.Name</td><td>@review.User</td><td>@review.Stars/5</td><td>@review.Text</td>
+                    <td>
+                        @if (!review.Approved) { <button class="btn sm" @onclick="() => SetReviewApproval(review.Id, true)">@T("approve")</button> }
+                        <button class="btn red sm" @onclick="() => DeleteReview(review.Id)">@T("del")</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table></div>
+
+    <h2>@T("report")</h2>
+    <div class="wrap card"><table>
+        <thead><tr><th>@T("place")</th><th>@T("user")</th><th>@T("desc")</th><th>@T("photo")</th><th>@T("status")</th></tr></thead>
+        <tbody>
+            @foreach (var entry in D.Reports)
+            {
+                var report = entry;
+                <tr>
+                    <td>@report.Place</td><td>@report.User</td><td>@report.Desc</td>
+                    <td>@if (report.PhotoName.Length > 0) { <a href="@($"/reports/{report.Id}/photo")" target="_blank" rel="noopener noreferrer">@T("viewPhoto")</a> }</td>
+                    <td>
+                        <select value="@report.Status" @onchange="args => SetReportStatus(report.Id, args)">
+                            @foreach (var status in new[] { "new", "work", "done" }) { <option value="@status">@T("st_" + status)</option> }
+                        </select>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table></div>
+
+    <h2>@T("users")</h2>
+    <div class="wrap card"><table>
+        <thead><tr><th>@T("name")</th><th>@T("email")</th><th>@T("role")</th></tr></thead>
+        <tbody>
+            @foreach (var user in D.Users) { <tr><td>@user.Name</td><td>@user.Email</td><td>@T(user.Role == "admin" ? "adm" : "user")</td></tr> }
+        </tbody>
+    </table></div>
+}
+
+@code {
+    string name = "", address = "", category = "school", message = "";
+    int? editingId;
+    double? latitude, longitude;
+    bool featuresVerified, busy, error;
+    Dictionary<string, bool> features = Cfg.Feat.ToDictionary(key => key, _ => false);
+
+    void EditPlace(Place place)
+    {
+        editingId = place.Id;
+        name = place.Name;
+        address = place.Address;
+        latitude = place.Latitude;
+        longitude = place.Longitude;
+        category = place.Category;
+        featuresVerified = place.FeaturesVerified;
+        features = Cfg.Feat.Select((key, index) => (key, value: place.F[index])).ToDictionary(item => item.key, item => item.value);
+        message = "";
+        error = false;
+    }
+
+    async Task SavePlace()
+    {
+        message = "";
+        error = false;
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(address))
+        {
+            SetMessage("requiredFields", true);
+            return;
+        }
+        if (latitude is null || longitude is null ||
+            latitude < 44.7626575 || latitude > 44.8981601 ||
+            longitude < 65.3851204 || longitude > 65.5794960)
+        {
+            SetMessage("invalidCoordinates", true);
+            return;
+        }
+
+        var place = new Place
+        {
+            Id = editingId ?? 0,
+            Name = name.Trim(),
+            Address = address.Trim(),
+            Category = category,
+            Latitude = latitude.Value,
+            Longitude = longitude.Value,
+            F = Cfg.Feat.Select(key => features[key]).ToArray(),
+            FeaturesVerified = featuresVerified
+        };
+
+        busy = true;
+        try
+        {
+            if (editingId is int id)
+            {
+                place.Id = id;
+                await D.UpdatePlaceAsync(place, S.IsAdmin);
+            }
+            else
+            {
+                await D.AddPlaceAsync(place, S.IsAdmin);
+            }
+            ResetPlaceForm();
+            SetMessage("saved", false);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    async Task DeletePlace(int id)
+    {
+        await D.DeletePlaceAsync(id, S.IsAdmin);
+        if (editingId == id)
+            ResetPlaceForm();
+    }
+
+    async Task SetReviewApproval(int id, bool approved) => await D.SetReviewApprovalAsync(id, approved, S.IsAdmin);
+    async Task DeleteReview(int id) => await D.DeleteReviewAsync(id, S.IsAdmin);
+
+    async Task SetReportStatus(int id, ChangeEventArgs args)
+    {
+        var status = args.Value?.ToString();
+        if (status is not null)
+            await D.SetReportStatusAsync(id, status, S.IsAdmin);
+    }
+
+    void ResetPlaceForm()
+    {
+        editingId = null;
+        name = address = "";
+        latitude = longitude = null;
+        category = "school";
+        featuresVerified = false;
+        features = Cfg.Feat.ToDictionary(key => key, _ => false);
+    }
+
+    void SetMessage(string key, bool isError)
+    {
+        error = isError;
+        message = T(key);
+    }
+}

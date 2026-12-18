@@ -1,0 +1,160 @@
+@page "/map"
+@inherits PageBase
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@using Microsoft.JSInterop
+
+<div class="page-heading map-heading">
+    <div>
+        <span class="eyebrow">@T("cityName")</span>
+        <h1>@T("mapTitle")</h1>
+        <p class="mu">@T("mapSubtitle")</p>
+    </div>
+    <NavLink class="btn" href="places">@T("places") <span aria-hidden="true">→</span></NavLink>
+</div>
+
+<div class="map-layout">
+    <section class="map-card card" aria-label="@T("mapTitle")">
+        <div class="map-toolbar">
+            <div class="map-toolbar-title">
+                <span class="map-live-dot" aria-hidden="true"></span>
+                <strong>@T("cityName")</strong>
+                <span class="mu">@T("mapCoverage")</span>
+            </div>
+            <div class="f map-filters">
+                @foreach (var key in new[] { "ramp", "lift", "park" })
+                {
+                    var feature = key;
+                    <label class="map-filter">
+                        <input type="checkbox" checked="@flt.Contains(feature)" @onchange="() => Toggle(feature)" />
+                        @T(feature)
+                    </label>
+                }
+            </div>
+        </div>
+
+        <div class="city-map">
+            @if (mapError != null)
+            {
+                <p class="map-error" role="alert">@mapError</p>
+            }
+            else
+            {
+                <div class="leaflet-map" @ref="mapElement" role="application" aria-label="@T("mapTitle")"></div>
+            }
+            <div class="map-city-tag"><span aria-hidden="true">⌖</span> @T("cityName")</div>
+        </div>
+        <div class="map-attribution">
+            <span>@T("mapSource")</span>
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+        </div>
+    </section>
+
+    <aside class="map-sidebar">
+        @if (sel != null)
+        {
+            <section class="card selected-place">
+                <div class="selected-place-label">@T("mapSelected")</div>
+                <PlaceInfo P="sel" />
+                <NavLink class="btn sm" href="@($"places/{sel.Id}")">@T("open") <span aria-hidden="true">→</span></NavLink>
+            </section>
+        }
+
+        <section class="card map-directory">
+            <div class="map-directory-head">
+                <div>
+                    <h2>@T("mapPlaces")</h2>
+                    <p class="mu">@T("mapListHint")</p>
+                </div>
+                <span class="map-count">@VisiblePlaces.Count()</span>
+            </div>
+            <div class="map-place-list">
+                @foreach (var item in VisiblePlaces)
+                {
+                    var place = item;
+                    <button class="map-place-row @(sel?.Id == place.Id ? "selected" : "")"
+                            aria-pressed="@(sel?.Id == place.Id)"
+                            @onclick="() => sel = place">
+                        <span class="map-place-score">@(place.FeaturesVerified ? $"{place.Index}%" : "—")</span>
+                        <span class="map-place-copy">
+                            <strong>@place.Name</strong>
+                            <small>@T(place.Category) · @place.Address</small>
+                        </span>
+                        <span class="map-row-arrow" aria-hidden="true">›</span>
+                    </button>
+                }
+            </div>
+        </section>
+    </aside>
+</div>
+
+@code {
+    List<string> flt = new();
+    Place? sel;
+    ElementReference mapElement;
+    DotNetObjectReference<MapPage>? mapReference;
+    bool mapInitialized;
+    string? mapError;
+
+    IEnumerable<Place> VisiblePlaces => D.Places.Where(Matches);
+
+    bool Matches(Place place) => flt.All(key => place.F[Array.IndexOf(Cfg.Feat, key)]);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            mapReference = DotNetObjectReference.Create(this);
+            var places = D.Places.Select(place => new MapMarker(place.Id, place.Name, place.Index, place.FeaturesVerified, place.Latitude, place.Longitude)).ToArray();
+            try
+            {
+                await JS.InvokeVoidAsync("inclusiveCityMap.initialize", mapElement, places, mapReference);
+                mapInitialized = true;
+            }
+            catch (JSException)
+            {
+                mapError = T("mapLoadError");
+                StateHasChanged();
+            }
+        }
+        else if (mapInitialized)
+        {
+            await JS.InvokeVoidAsync("inclusiveCityMap.update", VisiblePlaces.Select(place => place.Id).ToArray(), sel?.Id);
+        }
+    }
+
+    [JSInvokable]
+    public Task SelectPlace(int id)
+    {
+        sel = D.Place(id);
+        return InvokeAsync(StateHasChanged);
+    }
+
+    void Toggle(string key)
+    {
+        if (!flt.Remove(key))
+            flt.Add(key);
+
+        if (sel != null && !Matches(sel))
+            sel = null;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        base.Dispose();
+        try
+        {
+            if (mapReference != null)
+                await JS.InvokeVoidAsync("inclusiveCityMap.destroy");
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        finally
+        {
+            mapReference?.Dispose();
+        }
+    }
+
+    sealed record MapMarker(int Id, string Name, int Index, bool FeaturesVerified, double Latitude, double Longitude);
+}

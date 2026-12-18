@@ -1,0 +1,112 @@
+@page "/auth"
+@inherits PageBase
+@inject IJSRuntime JS
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.JSInterop
+
+<div class="auth-shell">
+    <section class="auth-aside">
+        <div class="auth-mark" aria-hidden="true">♿</div>
+        <p class="auth-brand">InclusiveCity</p>
+        <h1>@T(mode == "register" ? "registerHeading" : "loginHeading")</h1>
+        <p>@T(mode == "register" ? "registerIntro" : "loginIntro")</p>
+        <div class="auth-benefit">
+            <span aria-hidden="true">✓</span>
+            <span>@T("authBenefit")</span>
+        </div>
+    </section>
+
+    <section class="auth-panel card" aria-label='@T("login")'>
+        <div class="tabs auth-tabs" role="tablist">
+            <button type="button" class="@(mode == "login" ? "on" : "")" role="tab" aria-selected="@(mode == "login")" @onclick='() => SetMode("login")'>@T("login")</button>
+            <button type="button" class="@(mode == "register" ? "on" : "")" role="tab" aria-selected="@(mode == "register")" @onclick='() => SetMode("register")'>@T("register")</button>
+        </div>
+
+        <div class="auth-form">
+            @if (mode == "register")
+            {
+                <label for="auth-name">@T("name")</label>
+                <input id="auth-name" @bind="name" autocomplete="name" maxlength="100" required />
+            }
+
+            <label for="auth-email">@T("email")</label>
+            <input id="auth-email" type="email" @bind="email" autocomplete="email" maxlength="254" required />
+
+            <label for="auth-password">@T("pass")</label>
+            <input id="auth-password" type="password" @bind="pass" autocomplete="@PasswordAutocomplete" required minlength="12" maxlength="128" />
+
+            @if (msg.Length > 0)
+            {
+                <p class="n" role="alert">@msg</p>
+            }
+
+            <button class="btn auth-submit" @onclick="Submit" disabled="@busy">@T(mode)</button>
+        </div>
+
+        <div class="auth-local-note">
+            <span aria-hidden="true">⌂</span>
+            <p>@T("localNotice")</p>
+        </div>
+        @if (!D.HasAdministrator)
+        {
+            <p class="mu auth-demo"><NavLink href="setup">@T("setupAdmin")</NavLink></p>
+        }
+    </section>
+</div>
+
+@code {
+    string mode = "login", name = "", email = "", pass = "", msg = "";
+    bool busy;
+    string PasswordAutocomplete => mode == "register" ? "new-password" : "current-password";
+
+    void SetMode(string selectedMode)
+    {
+        mode = selectedMode;
+        msg = "";
+    }
+
+    async Task Submit()
+    {
+        msg = "";
+        var normalizedEmail = email.Trim();
+        if (!new EmailAddressAttribute().IsValid(normalizedEmail))
+        {
+            msg = T("emailInvalid");
+            return;
+        }
+        if (mode == "register" && string.IsNullOrWhiteSpace(name))
+        {
+            msg = T("nameRequired");
+            return;
+        }
+        if (pass.Length is < 12 or > 128)
+        {
+            msg = T("passwordMin");
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var endpoint = mode == "register" ? "/account/register" : "/account/login";
+            var result = await JS.InvokeAsync<AccountResult>("inclusiveAuth.post", endpoint, new { Name = name, Email = normalizedEmail, Password = pass });
+            if (result.Ok)
+            {
+                Nav.NavigateTo("profile", forceLoad: true);
+                return;
+            }
+
+            msg = T(string.IsNullOrWhiteSpace(result.Code) ? "bad" : result.Code);
+        }
+        catch (JSException)
+        {
+            msg = T("networkError");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    sealed record AccountResult(bool Ok, string? Code);
+}

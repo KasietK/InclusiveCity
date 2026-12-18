@@ -1,0 +1,16 @@
+@inherits PageBase
+<div class="card">
+    <h3>@P.Name</h3>
+    <div class="mu">@T(P.Category) · @P.Address</div>
+    @if (P.FeaturesVerified)
+    {
+        <div class="bar"><i style="width:@P.Index%"></i></div>
+        <div class="mu">@T("idx"): <b>@P.Index%</b></div>
+    }
+    else
+    {
+        <p class="mu">@T("notVerified")</p>
+    }
+    <p><NavLink class="btn sm" href="@($"places/{P.Id}")">@T("open")</NavLink></p>
+</div>
+@code { [Parameter, EditorRequired] public Place P { get; set; } = default!; }

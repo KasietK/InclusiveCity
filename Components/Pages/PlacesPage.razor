@@ -1,0 +1,14 @@
+@page "/places"
+@inherits PageBase
+<h2>@T("places")</h2>
+<div class="tabs">
+    @foreach (var c in new[] { "all" }.Concat(Cfg.Cats))
+    {
+        var code = c;
+        <button class="@(cat == code ? "on" : "")" @onclick="() => cat = code">@T(code)</button>
+    }
+</div>
+<div class="grid">
+    @foreach (var p in D.Places.Where(p => cat == "all" || p.Category == cat)) { <PlaceCard P="p" /> }
+</div>
+@code { string cat = "all"; }

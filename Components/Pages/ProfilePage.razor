@@ -1,0 +1,96 @@
+@page "/profile"
+@inherits PageBase
+@inject IJSRuntime JS
+@using Microsoft.JSInterop
+
+@if (S.Me == null)
+{
+    <p>@T("need")</p>
+    <NavLink class="btn" href="auth">@T("login")</NavLink>
+}
+else
+{
+    <h2>@T("hello"), @S.Me.Name</h2>
+    <p class="mu">@S.Me.Email · @T(S.IsAdmin ? "adm" : "user")</p>
+
+    <section class="form card">
+        <h3>@T("changePassword")</h3>
+        <label for="current-password">@T("currentPassword")</label>
+        <input id="current-password" type="password" autocomplete="current-password" @bind="currentPassword" />
+        <label for="new-password">@T("newPassword")</label>
+        <input id="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" @bind="newPassword" />
+        @if (message.Length > 0) { <p class="@(error ? "n" : "mu")" role="@(error ? "alert" : "status")">@message</p> }
+        <button class="btn" @onclick="ChangePassword" disabled="@busy">@T("changePassword")</button>
+    </section>
+
+    <h2>@T("myRev")</h2>
+    <div class="grid">
+        @foreach (var review in D.Reviews.Where(review => review.UserId == S.Me.Id))
+        {
+            <ReviewCard R="review" />
+        }
+        @if (!D.Reviews.Any(review => review.UserId == S.Me.Id)) { <p class="mu">@T("nr")</p> }
+    </div>
+
+    <h2>@T("myRep")</h2>
+    <ReportTable Items="D.Reports.Where(report => report.UserId == S.Me.Id).ToList()" />
+
+    <h2>@T("favs")</h2>
+    <div class="grid">
+        @foreach (var id in S.Fav)
+        {
+            var place = D.Place(id);
+            if (place != null) { <PlaceCard P="place" /> }
+        }
+        @if (S.Fav.Count == 0) { <p class="mu">@T("empty")</p> }
+    </div>
+}
+
+@code {
+    string currentPassword = "", newPassword = "", message = "";
+    bool busy, error;
+
+    async Task ChangePassword()
+    {
+        message = "";
+        error = false;
+        if (S.Me == null)
+            return;
+        if (newPassword.Length is < 12 or > 128)
+        {
+            SetMessage("passwordMin", true);
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            var result = await JS.InvokeAsync<PasswordResult>("inclusiveAuth.post", "/account/change-password",
+                new { CurrentPassword = currentPassword, NewPassword = newPassword });
+            if (!result.Ok)
+            {
+                SetMessage(string.IsNullOrWhiteSpace(result.Code) ? "bad" : result.Code, true);
+                return;
+            }
+
+            currentPassword = newPassword = "";
+            SetMessage("passwordChanged", false);
+        }
+        catch (JSException)
+        {
+            SetMessage("networkError", true);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    void SetMessage(string key, bool isError)
+    {
+        error = isError;
+        message = T(key);
+    }
+
+    sealed record PasswordResult(bool Ok, string? Code);
+}

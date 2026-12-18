@@ -1,0 +1,131 @@
+@page "/report"
+@inherits PageBase
+
+<h2>@T("report")</h2>
+@if (S.Me == null)
+{
+    <div class="card">
+        <p>@T("need")</p>
+        <NavLink class="btn" href="auth">@T("login")</NavLink>
+    </div>
+}
+else if (D.Places.Count == 0)
+{
+    <p class="mu">@T("empty")</p>
+}
+else
+{
+    <div class="form card">
+        <label>@T("place")</label>
+        <select @bind="placeId">
+            @foreach (var item in D.Places) { <option value="@item.Id">@item.Name · @item.Address</option> }
+        </select>
+        <label>@T("desc")</label>
+        <textarea rows="4" maxlength="2000" @bind="description" @bind:event="oninput"></textarea>
+        <label>@T("photo")</label>
+        <InputFile OnChange="PickPhoto" accept="image/jpeg,image/png,image/webp" />
+        @if (photoName.Length > 0) { <p class="mu">@photoName</p> }
+        @if (message.Length > 0) { <p class="@(error ? "n" : "mu")" role="@(error ? "alert" : "status")">@message</p> }
+        <p><button class="btn" @onclick="Send" disabled="@busy">@T("send")</button></p>
+    </div>
+}
+
+<h2>@T("myRep")</h2>
+<ReportTable Items="S.Me == null ? new List<Report>() : D.Reports.Where(report => report.UserId == S.Me.Id).ToList()" />
+
+@code {
+    const long MaxPhotoBytes = 5 * 1024 * 1024;
+    int placeId;
+    string description = "", photoName = "", photoContentType = "", message = "";
+    byte[]? photoData;
+    bool busy, error;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        placeId = D.Places.FirstOrDefault()?.Id ?? 0;
+    }
+
+    async Task PickPhoto(InputFileChangeEventArgs args)
+    {
+        message = "";
+        var file = args.File;
+        if (file.Size > MaxPhotoBytes)
+        {
+            ClearPhoto();
+            SetError("photoTooLarge");
+            return;
+        }
+        if (file.ContentType is not ("image/jpeg" or "image/png" or "image/webp"))
+        {
+            ClearPhoto();
+            SetError("photoTypeError");
+            return;
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream(MaxPhotoBytes);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            photoData = buffer.ToArray();
+            photoName = file.Name;
+            photoContentType = file.ContentType;
+        }
+        catch (IOException)
+        {
+            ClearPhoto();
+            SetError("photoTooLarge");
+        }
+    }
+
+    async Task Send()
+    {
+        message = "";
+        error = false;
+        if (S.Me == null)
+        {
+            Nav.NavigateTo("auth");
+            return;
+        }
+        if (placeId == 0 || string.IsNullOrWhiteSpace(description))
+        {
+            SetError("requiredFields");
+            return;
+        }
+        if (D.Place(placeId) == null)
+        {
+            SetError("reportFailed");
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            await D.AddReportAsync(placeId, S.Me.Id, description, photoName, photoContentType, photoData);
+            description = "";
+            ClearPhoto();
+            message = T("sent");
+        }
+        catch (ArgumentException)
+        {
+            SetError(photoData == null ? "reportFailed" : "photoTypeError");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    void ClearPhoto()
+    {
+        photoName = photoContentType = "";
+        photoData = null;
+    }
+
+    void SetError(string key)
+    {
+        error = true;
+        message = T(key);
+    }
+}

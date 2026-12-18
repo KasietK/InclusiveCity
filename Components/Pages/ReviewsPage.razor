@@ -1,0 +1,83 @@
+@page "/reviews"
+@inherits PageBase
+
+<h2>@T("reviews")</h2>
+<div class="grid">
+    @foreach (var review in D.Reviews.Where(review => review.Approved))
+    {
+        <ReviewCard R="review" />
+    }
+    @if (!D.Reviews.Any(review => review.Approved))
+    {
+        <p class="mu">@T("nr")</p>
+    }
+</div>
+
+<h2>@T("write")</h2>
+@if (S.Me == null)
+{
+    <div class="card">
+        <p>@T("need")</p>
+        <NavLink class="btn" href="auth">@T("login")</NavLink>
+    </div>
+}
+else if (D.Places.Count == 0)
+{
+    <p class="mu">@T("empty")</p>
+}
+else
+{
+    <div class="form card">
+        <label>@T("place")</label>
+        <select @bind="placeId">
+            @foreach (var place in D.Places) { <option value="@place.Id">@place.Name</option> }
+        </select>
+        <label>@T("rate")</label>
+        <select @bind="stars">
+            @foreach (var rating in new[] { 5, 4, 3, 2, 1 }) { <option value="@rating">@(new string('★', rating))@(new string('☆', 5 - rating))</option> }
+        </select>
+        <label>@T("text")</label>
+        <textarea rows="3" maxlength="2000" @bind="text" @bind:event="oninput"></textarea>
+        @if (message.Length > 0) { <p class="mu" role="status">@message</p> }
+        <p><button class="btn" @onclick="Send" disabled="@busy">@T("send")</button></p>
+    </div>
+}
+
+@code {
+    int placeId = 1, stars = 5;
+    string text = "", message = "";
+    bool busy;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        placeId = D.Places.FirstOrDefault()?.Id ?? 0;
+    }
+
+    async Task Send()
+    {
+        message = "";
+        if (S.Me == null)
+        {
+            Nav.NavigateTo("auth");
+            return;
+        }
+        if (placeId == 0 || string.IsNullOrWhiteSpace(text))
+        {
+            message = T("requiredFields");
+            return;
+        }
+
+        busy = true;
+        try
+        {
+            await D.AddReviewAsync(placeId, S.Me.Id, stars, text);
+            text = "";
+            message = T("pending");
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

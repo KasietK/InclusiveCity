@@ -1,0 +1,43 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject AppState S
+@inject IJSRuntime JS
+@using Microsoft.JSInterop
+
+<header>
+    <NavLink class="logo" href="">♿ InclusiveCity</NavLink>
+    <nav>
+        <NavLink href="" Match="NavLinkMatch.All">@S.T("home")</NavLink>
+        <NavLink href="map">@S.T("map")</NavLink>
+        <NavLink href="places">@S.T("places")</NavLink>
+        <NavLink href="reviews">@S.T("reviews")</NavLink>
+        <NavLink href="report">@S.T("report")</NavLink>
+        <NavLink href="profile">@S.T("profile")</NavLink>
+        @if (S.IsAdmin) { <NavLink href="admin">@S.T("admin")</NavLink> }
+        @if (S.Me == null) { <NavLink href="auth">@S.T("login")</NavLink> }
+        else { <a href="javascript:void(0)" @onclick="Logout">@S.T("logout")</a> }
+    </nav>
+    <div class="lg">
+        @foreach (var l in new[] { "kk", "ru", "en" })
+        {
+            var code = l;
+            <button class="@(S.Lang == code ? "on" : "")" @onclick="() => S.SetLang(code)">@(code == "kk" ? "ҚАЗ" : code.ToUpper())</button>
+        }
+    </div>
+</header>
+<main>@Body</main>
+@if (logoutError.Length > 0) { <p class="n" role="alert">@logoutError</p> }
+
+@code {
+    string logoutError = "";
+    protected override void OnInitialized() => S.Changed += Refresh;
+    void Refresh() => InvokeAsync(StateHasChanged);
+    async Task Logout()
+    {
+        logoutError = "";
+        var signedOut = await JS.InvokeAsync<bool>("inclusiveAuth.logout");
+        if (!signedOut)
+            logoutError = S.T("networkError");
+    }
+    public void Dispose() => S.Changed -= Refresh;
+}
