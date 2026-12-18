@@ -1,23 +1,23 @@
 # InclusiveCity
 
-InclusiveCity is an ASP.NET Core Blazor Server app targeting .NET 8.
+InclusiveCity — .NET 8 платформасына арналған ASP.NET Core Blazor Server веб-қосымшасы. Ол қаладағы орындар туралы ақпаратты қарап, олардың қолжетімділігіне пікір қалдыруға және мәселелер туралы хабарлауға мүмкіндік береді.
 
-## Run locally
+## Жергілікті іске қосу
 
-1. Install the .NET 8 SDK.
-2. From this folder, run `dotnet run`.
-3. Open the local URL printed by the app.
-4. Open `/setup` once to create the first administrator account. Use a password with at least 12 characters. Later sign-ups receive standard user access.
+1. .NET 8 SDK орнатыңыз.
+2. Жоба бумасында `dotnet run` пәрменін орындаңыз.
+3. Терминалда көрсетілген жергілікті мекенжайды браузерде ашыңыз.
+4. Алғашқы әкімші тіркелгісін жасау үшін `/setup` бетін ашыңыз. Құпиясөз кемінде 12 таңбадан тұруы керек. Кейін тіркелген қолданушыларға қарапайым қолданушы рөлі беріледі.
 
-The app creates `App_Data/inclusivecity.db` on first run and seeds the Qyzylorda places if the database is empty. Accounts, places, reviews, reports, favorites, and report images are stored in SQLite. Back up the database file while the app is stopped.
+Алғашқы іске қосылғанда `App_Data/inclusivecity.db` SQLite дерекқоры жасалады. Дерекқор бос болса, оған Қызылорда орындары қосылады. Қолданушылар, орындар, пікірлер, хабарламалар, таңдаулылар және хабарламаларға тіркелген суреттер осы файлда сақталады. Сақтық көшірме жасамас бұрын қолданбаны тоқтатыңыз.
 
-Accessibility details are marked as unverified until an administrator checks and saves them. The map uses OpenStreetMap tiles and needs an internet connection.
+Орынның қолжетімділігі туралы мәліметтерді әкімші тексеріп, сақтағанға дейін расталмаған деп көрсетеді. Карта OpenStreetMap карталық тақталарын пайдаланады және интернет байланысын қажет етеді.
 
-## Project structure
+## Жоба құрылымы
 
-- `Program.cs` — app setup, cookie authentication, account endpoints
-- `Services/Models.cs` — place, review, report, and user models
-- `Services/Store.cs` — SQLite schema, seed data, and persistence operations
-- `Services/AppState.cs` — signed-in user and per-circuit UI state
-- `Services/Tr.cs` — Kazakh, Russian, and English translations
-- `Components/Pages/` — app pages, including setup, account, report, and admin workflows
+- `Program.cs` — қолданбаны баптау, cookie-аутентификация және аккаунт endpoint-тері
+- `Services/Models.cs` — орын, пікір, хабарлама және қолданушы модельдері
+- `Services/Store.cs` — SQLite схемасы, бастапқы деректер және деректерді сақтау
+- `Services/AppState.cs` — кірген қолданушы мен интерфейс күйі
+- `Services/Tr.cs` — қазақ, орыс және ағылшын тілдеріндегі аудармалар
+- `Components/Pages/` — бастапқы баптау, аккаунт, хабарлама және әкімші беттерін қамтитын қолданба беттері
